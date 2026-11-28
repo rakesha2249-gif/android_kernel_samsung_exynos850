@@ -1,0 +1,30 @@
+name: A21s source audit
+on:
+  workflow_dispatch:
+  push:
+    branches: [a21s-oneui9-port]
+    paths: ['.github/workflows/a21s-source-audit.yml']
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Locate Samsung configurations and device trees
+        shell: bash
+        run: |
+          set -eu
+          {
+            head -n 6 Makefile
+            echo '=== Configurations ==='
+            find arch/arm64/configs -type f | sort
+            echo '=== Device trees ==='
+            find arch/arm64/boot/dts -type f | grep -Ei 'a21|3830|850|samsung' || true
+            echo '=== Relevant Kconfig symbols ==='
+            git grep -n -E '^config (FAKE_UNAME_5_10|EROFS_FS|ANDROID_BINDERFS|SOC_EXYNOS3830|KSU|KSU_SUSFS)' -- '*Kconfig*' || true
+          } | tee a21s-source-audit.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: a21s-source-audit
+          path: a21s-source-audit.txt
