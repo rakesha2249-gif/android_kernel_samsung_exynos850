@@ -1,0 +1,38 @@
+name: A21s baseline kernel build
+on:
+  workflow_dispatch:
+  push:
+    branches: [a21s-oneui9-port]
+    paths: ['.github/workflows/a21s-kernel-build.yml']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang-12 llvm-12 lld-12 gcc-aarch64-linux-gnu gcc-arm-linux-gnueabi bc bison flex libssl-dev libelf-dev dwarves device-tree-compiler
+      - name: Build baseline kernel
+        shell: bash
+        run: |
+          set -o pipefail
+          export ARCH=arm64
+          args=(O=out ARCH=arm64 CC=clang-12 LD=ld.lld-12 CLANG_TRIPLE=aarch64-linux-gnu- CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabi-)
+          make "${args[@]}" exynos850-a21snsxx_defconfig 2>&1 | tee configure.log
+          make "${args[@]}" -j"$(nproc)" 2>&1 | tee build.log
+      - name: Upload logs and kernel outputs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: a21s-baseline-build
+          path: |
+            configure.log
+            build.log
+            out/.config
+            out/arch/arm64/boot/Image*
+            out/arch/arm64/boot/dts/**/*.dtb
+            out/arch/arm64/boot/dts/**/*.dtbo
+          if-no-files-found: warn
